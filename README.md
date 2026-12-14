@@ -251,6 +251,8 @@ each entry's `id`, `url`, and deterministic list position.
 | Database Mode | "Use SubMaker Database" for shared caching |
 | Provider Timeout | 12s default, increase to 30s for SCS/Wyzie |
 | Mobile Mode | Complete Android/iOS delivery with a configurable 2–10 minute wait |
+| Strip SDH/HI tags from translations | Optional AI fallback that removes `[GASPS]`, `[MUSIC]`, speaker labels and similar annotations from translated dialogue |
+| Concurrent translations per user | 1–10 simultaneous translations (default 3; Gemma default 2) |
 
 ### Advanced Mode
 

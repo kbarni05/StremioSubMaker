@@ -2,6 +2,32 @@
 
 All notable changes to this project will be documented in this file.
 
+## SubMaker v1.12.0
+
+**New Features:**
+
+- **SDH/HI tag cleanup fallback (upstream issue #178):** Added the "Strip SDH/HI
+  tags from translations" option under Other Settings. When enabled, the AI is
+  instructed to remove hearing-impaired annotations (such as `[GASPS]`,
+  `[PERSON1]`, `[MUSIC]`, `[PHONE RINGING]`, `[SFX]`, speaker labels and musical
+  notes) and translate only spoken dialogue. The instruction is applied to every
+  translation path — Stremio `Make` translations, File Translation/Toolbox,
+  AutoSubs, SMDB and embedded subtitle translation — and is appended to custom
+  prompts as well as the built-in prompt. English and Hungarian labels are
+  included.
+- **Configurable concurrent translations per user (upstream issue #200):**
+  Added a "Concurrent translations per user" selector (1–10, default 3) under
+  Other Settings. Users can raise the previous hard limit of three to test more
+  subtitle versions in parallel, or lower it to reduce provider rate-limit
+  pressure. Gemma models keep their conservative default of two when the option
+  is left at its default, and the server clamps values to 1–10.
+
+**Bug Fixes:**
+
+- Embedded subtitle translation cache signatures now hash the effective prompt,
+  including the SDH/HI cleanup instruction, so toggling the option cannot reuse
+  a translation produced with the other setting.
+
 ## SubMaker v1.11.0
 
 **Upstream catch-up and compatibility:**
