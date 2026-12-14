@@ -40,9 +40,23 @@ function encodeProviderUrl(providerPrefix, rawUrl) {
     const plaintext = Buffer.from(rawUrl, 'utf8');
     assertUrlPayloadSize(plaintext);
 
-    const iv = crypto.randomBytes(IV_BYTES);
+    // Derive the nonce deterministically from the key, provider context, and
+    // exact URL. Provider URLs are high-entropy file addresses and each
+    // (context, URL) pair is sealed with one fixed nonce, so the same subtitle
+    // keeps a stable file ID across subtitle-list rebuilds and restarts. That
+    // stability is required for the translation cache to find the finished
+    // translation again (OpenSubtitles V3 URLs used to get a fresh random IV on
+    // every list request, causing paid retranslations after the search cache
+    // expired). Decoding is unchanged, so tokens minted with random IVs remain
+    // valid. The HMAC input includes the context and a separator to prevent
+    // nonce reuse across provider prefixes.
+    const context = getTokenContext(providerPrefix);
+    const iv = crypto.createHmac('sha256', getEncryptionKey())
+        .update(`${context}\0${rawUrl}`, 'utf8')
+        .digest()
+        .subarray(0, IV_BYTES);
     const cipher = crypto.createCipheriv('aes-256-gcm', getEncryptionKey(), iv);
-    cipher.setAAD(Buffer.from(getTokenContext(providerPrefix), 'utf8'), {
+    cipher.setAAD(Buffer.from(context, 'utf8'), {
         plaintextLength: plaintext.length
     });
     const ciphertext = Buffer.concat([cipher.update(plaintext), cipher.final()]);
