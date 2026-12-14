@@ -14,6 +14,8 @@ const MAX_CHARS_PER_REQUEST = 6000;
 const BACKOFF_BASE_MS = 4000;
 const BACKOFF_MAX_MS = 8000;
 const GOOGLE_LANGUAGE_ALIASES = {
+  por: 'pt-PT',
+  pt: 'pt-PT',
   pob: 'pt-BR',
   ptbr: 'pt-BR',
   ptpt: 'pt-PT',
@@ -27,6 +29,13 @@ const GOOGLE_LANGUAGE_ALIASES = {
   zhtw: 'zh-TW',
   zhhans: 'zh-CN',
   zhhant: 'zh-TW'
+};
+const GOOGLE_LANGUAGE_NAME_ALIASES = {
+  'brazilian portuguese': 'pt-BR',
+  'european portuguese': 'pt-PT',
+  'portuguese (portugal)': 'pt-PT',
+  'portuguese (brazil)': 'pt-BR',
+  'portuguese (brazilian)': 'pt-BR'
 };
 
 function sleep(ms) {
@@ -59,6 +68,9 @@ function normalizeGoogleLanguageCode(value) {
 
   let lower = normalized.toLowerCase();
   if (lower === 'iw') lower = 'he';
+
+  const nameAlias = GOOGLE_LANGUAGE_NAME_ALIASES[lower];
+  if (nameAlias) return nameAlias;
 
   const fromName = findISO6391ByName(normalized) || findISO6391ByName(lower);
   if (fromName) {
