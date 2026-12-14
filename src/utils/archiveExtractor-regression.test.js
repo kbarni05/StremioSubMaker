@@ -58,6 +58,42 @@ test('TSDB USF XML subtitles convert safely, including entities and nested forma
     assert.match(rejected, /Unsupported subtitle format/i);
 });
 
+test('MicroDVD .sub subtitles convert frames to milliseconds using the default 25 fps', async () => {
+    const result = await convertSubtitleToVtt(
+        '{1450}{1545}Hello|World\n{1500}{1600}{y:i}Second line',
+        'Leviathan.2014.sub',
+        'TSDB'
+    );
+    assert.match(result, /^WEBVTT/);
+    assert.match(result, /00:00:58\.000 --> 00:01:01\.800/);
+    assert.match(result, /Hello\nWorld/);
+    assert.match(result, /00:01:00\.000 --> 00:01:04\.000/);
+    assert.match(result, /Second line/);
+    assert.doesNotMatch(result, /\{y:i\}/);
+});
+
+test('MicroDVD subtitles honour the {1}{1} frame-rate header and .txt extension', async () => {
+    const result = await convertSubtitleToVtt(
+        '{1}{1}23.976\n{1450}{1545}Hello\n{197000}{197434}End marker',
+        'Leviathan.2014.1080p.BluRay.x264.txt',
+        'TSDB'
+    );
+    assert.match(result, /^WEBVTT/);
+    // 1450 / 23.976 = 60.477 s, not ~1.45 s or ~0.060 s.
+    assert.match(result, /00:01:00\.477 --> 00:01:04\.439/);
+    // The source file's final frame lands at about 2:17:14, not 2:17.4.
+    assert.match(result, /02:17:14\.\d{3}/);
+    assert.doesNotMatch(result, /23\.976/);
+});
+
+test('MicroDVD .txt files and invalid frame-rate headers fall back safely', async () => {
+    const txtResult = await convertSubtitleToVtt('{25}{50}First cue', 'subtitle.txt', 'TSDB');
+    assert.match(txtResult, /00:00:01\.000 --> 00:00:02\.000/);
+
+    const fallbackResult = await convertSubtitleToVtt('{1}{1}9999\n{25}{50}Still 25 fps', 'subtitle.sub', 'TSDB');
+    assert.match(fallbackResult, /00:00:01\.000 --> 00:00:02\.000/);
+});
+
 test('season-pack matching includes SRT files with a trailing .txt suffix', () => {
     const result = findSubtitleFile([
         'Show.S01E01.srt.txt',

@@ -113,6 +113,54 @@ function convertTmpToVtt(content) {
     return cuesToVtt(cues);
 }
 
+function parseMicroDvdFrameRate(content) {
+    const firstLine = String(content || '').split(/\r?\n/, 1)[0] || '';
+    const match = firstLine.match(/^\s*\{(\d+)\}\{(\d+)\}\s*(\d+(?:[.,]\d+)?)\s*$/);
+    if (!match || Number(match[1]) !== Number(match[2])) return null;
+    const fps = Number(match[3].replace(',', '.'));
+    // Reject nonsensical values so a malformed header falls back to 25 fps
+    // instead of collapsing the whole subtitle into zero-length cues.
+    if (!Number.isFinite(fps) || fps < 1 || fps > 240) return null;
+    return fps;
+}
+
+function cleanMicroDvdText(text) {
+    const withLineBreaks = String(text || '').replace(/\|/g, '\n');
+    // Drop MicroDVD control codes such as {Y:i}, {y:b}, {c:$...}, {f:...}.
+    return cleanSubtitleMarkup(withLineBreaks.replace(/\{[^{}]*\}/g, ''));
+}
+
+/**
+ * Convert MicroDVD frame-numbered subtitles to WebVTT.
+ * subsrt-ts treats MicroDVD frame numbers as seconds, producing timings ~1000x
+ * too small whenever its generic converter runs. Conversion in milliseconds
+ * here keeps frame / fps * 1000 exact and reads the optional {1}{1}23.976
+ * frame-rate header instead of always assuming 25 fps.
+ */
+function convertMicroDvdToVtt(content) {
+    const raw = String(content || '');
+    const headerFps = parseMicroDvdFrameRate(raw);
+    const fps = headerFps || 25;
+    const lines = raw.split(/\r?\n/);
+    const startIndex = headerFps ? 1 : 0;
+    const cues = [];
+    for (let index = startIndex; index < lines.length; index++) {
+        const match = lines[index].match(/^\s*\{(\d+)\}\{(\d+)\}(.*)$/);
+        if (!match) continue;
+        const startFrame = Number(match[1]);
+        const endFrame = Number(match[2]);
+        if (!Number.isFinite(startFrame) || !Number.isFinite(endFrame)) continue;
+        const text = cleanMicroDvdText(match[3]);
+        if (!text) continue;
+        cues.push({
+            start: Math.round((startFrame / fps) * 1000),
+            end: Math.round((endFrame / fps) * 1000),
+            text
+        });
+    }
+    return cuesToVtt(cues);
+}
+
 function decodeXmlText(text) {
     return String(text || '')
         .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
@@ -1045,13 +1093,27 @@ async function convertSubtitleToVtt(content, filename, providerName, options = {
     }
 
     const textExtension = lower.endsWith('.txt');
-    const mpl = lower.endsWith('.mpl') || (textExtension && /^\s*\[\d+\]\[\d+\]/m.test(content));
-    const tmp = lower.endsWith('.tmp') || (textExtension && /^\s*\d{1,3}:\d{2}:\d{2}(?:[.,]\d{1,3})?\s*[:=]/m.test(content));
-    const usf = lower.endsWith('.usf') || (textExtension && /<USFSubtitles\b|<subtitle\b/i.test(content));
-    const customVtt = mpl ? convertMplToVtt(content) : tmp ? convertTmpToVtt(content) : usf ? convertUsfToVtt(content) : null;
+    const microDvdPattern = /^\s*\{\d+\}\{\d+\}/;
+    const microdvd = (lower.endsWith('.sub') || textExtension) && microDvdPattern.test(content || '');
+    const mpl = !microdvd && (lower.endsWith('.mpl') || (textExtension && /^\s*\[\d+\]\[\d+\]/m.test(content)));
+    const tmp = !microdvd && (lower.endsWith('.tmp') || (textExtension && /^\s*\d{1,3}:\d{2}:\d{2}(?:[.,]\d{1,3})?\s*[:=]/m.test(content)));
+    const usf = !microdvd && (lower.endsWith('.usf') || (textExtension && /<USFSubtitles\b|<subtitle\b/i.test(content)));
+    const customVtt = microdvd
+        ? convertMicroDvdToVtt(content)
+        : mpl ? convertMplToVtt(content) : tmp ? convertTmpToVtt(content) : usf ? convertUsfToVtt(content) : null;
     if (customVtt) {
-        log.debug(() => `[${providerName}] Converted ${mpl ? 'MPL2' : tmp ? 'TMP' : 'USF'} subtitles to VTT (${customVtt.length} chars)`);
+        const formatLabel = microdvd ? 'MicroDVD' : mpl ? 'MPL2' : tmp ? 'TMP' : 'USF';
+        log.debug(() => `[${providerName}] Converted ${formatLabel} subtitles to VTT (${customVtt.length} chars)`);
         return customVtt;
+    }
+    if (microdvd) {
+        log.warn(() => `[${providerName}] MicroDVD conversion produced no valid cues: ${filename}`);
+        return createUnsupportedFormatSubtitle(
+            providerName,
+            'MicroDVD',
+            filename,
+            'This MicroDVD subtitle contains no displayable dialogue cues.'
+        );
     }
 
     // If skipAssConversion is enabled, return ASS/SSA files as-is with format info
@@ -1067,34 +1129,15 @@ async function convertSubtitleToVtt(content, filename, providerName, options = {
         return content;
     }
 
-    // Handle MicroDVD .sub files
+    // Handle non-text .sub files (VobSub). MicroDVD .sub/.txt was converted above.
     if (lower.endsWith('.sub')) {
-        const isMicroDVD = /^\s*\{\d+\}\{\d+\}/.test(content);
-        log.debug(() => `[${providerName}] .sub file detected, isMicroDVD format: ${isMicroDVD}`);
-        if (isMicroDVD) {
-            log.debug(() => `[${providerName}] Converting MicroDVD .sub format: ${filename}`);
-            try {
-                const subsrt = require('subsrt-ts');
-                const fps = 25; // Default PAL framerate
-                const converted = subsrt.convert(content, { to: 'vtt', from: 'sub', fps });
-                if (converted && typeof converted === 'string' && converted.trim().length > 0) {
-                    log.debug(() => `[${providerName}] Successfully converted MicroDVD .sub to VTT (fps=${fps}, ${converted.length} chars)`);
-                    return converted;
-                }
-                log.warn(() => `[${providerName}] MicroDVD conversion returned empty result`);
-            } catch (subErr) {
-                log.error(() => [`[${providerName}] Failed to convert MicroDVD .sub:`, subErr.message]);
-                log.debug(() => `[${providerName}] MicroDVD conversion stack: ${subErr.stack}`);
-            }
-        } else {
-            log.warn(() => `[${providerName}] VobSub .sub format (binary/image-based) not supported: ${filename}`);
-            return createUnsupportedFormatSubtitle(
-                providerName,
-                'VobSub (.sub)',
-                filename,
-                'This is an image-based subtitle from a DVD rip.\nIt cannot be converted to text.'
-            );
-        }
+        log.warn(() => `[${providerName}] VobSub .sub format (binary/image-based) not supported: ${filename}`);
+        return createUnsupportedFormatSubtitle(
+            providerName,
+            'VobSub (.sub)',
+            filename,
+            'This is an image-based subtitle from a DVD rip.\nIt cannot be converted to text.'
+        );
     }
 
     // Try enhanced ASS/SSA conversion for .ass and .ssa files
