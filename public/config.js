@@ -1492,6 +1492,8 @@ Translate to {target_language}.`;
             fileTranslationEnabled: false, // legacy flag (mirrors subToolboxEnabled)
             syncSubtitlesEnabled: false, // legacy flag (mirrors subToolboxEnabled)
             excludeHearingImpairedSubtitles: false, // If true, hide SDH/HI subtitles from results
+            stripHearingImpairedTags: false, // If true, instruct the AI to remove SDH/HI annotations while translating
+            maxConcurrentTranslations: 3, // Max simultaneous subtitle translations per user (1-10)
             enableSeasonPacks: true, // If true, show season pack subtitles in results (default: enabled for backwards compatibility)
             forceSRTOutput: false, // If true, convert all subtitle outputs to SRT format
             convertAssToVtt: true, // If true, convert ASS/SSA subtitles to VTT (default: enabled for backwards compatibility)
@@ -3985,6 +3987,8 @@ Translate to {target_language}.`;
         currentConfig.mobileMode = currentConfig.mobileMode === true;
         currentConfig.mobileModeTimeoutSeconds = Math.max(60, Math.min(600, parseInt(currentConfig.mobileModeTimeoutSeconds, 10) || 240));
         currentConfig.excludeHearingImpairedSubtitles = currentConfig.excludeHearingImpairedSubtitles === true;
+        currentConfig.stripHearingImpairedTags = currentConfig.stripHearingImpairedTags === true;
+        currentConfig.maxConcurrentTranslations = Math.max(1, Math.min(10, parseInt(currentConfig.maxConcurrentTranslations, 10) || 3));
         enforceLanguageLimits();
         updateLanguageLimitCopy();
     }
@@ -5998,6 +6002,8 @@ Translate to {target_language}.`;
         currentConfig.mobileMode = currentConfig.mobileMode === true;
         currentConfig.mobileModeTimeoutSeconds = Math.max(60, Math.min(600, parseInt(currentConfig.mobileModeTimeoutSeconds, 10) || 240));
         currentConfig.excludeHearingImpairedSubtitles = currentConfig.excludeHearingImpairedSubtitles === true;
+        currentConfig.stripHearingImpairedTags = currentConfig.stripHearingImpairedTags === true;
+        currentConfig.maxConcurrentTranslations = Math.max(1, Math.min(10, parseInt(currentConfig.maxConcurrentTranslations, 10) || 3));
         enforceLanguageLimits();
         updateLanguageLimitCopy();
 
@@ -10859,6 +10865,10 @@ Translate to {target_language}.`;
             newConfig.singleBatchMode = oldConfig.singleBatchMode === true;
             // - exclude HI/SDH subtitles
             newConfig.excludeHearingImpairedSubtitles = oldConfig.excludeHearingImpairedSubtitles === true;
+            // - strip SDH/HI annotations from translated dialogue
+            newConfig.stripHearingImpairedTags = oldConfig.stripHearingImpairedTags === true;
+            // - maximum concurrent translations per user
+            newConfig.maxConcurrentTranslations = Math.max(1, Math.min(10, parseInt(oldConfig.maxConcurrentTranslations, 10) || 3));
             // - enable season pack subtitles (defaults to true for backwards compatibility)
             newConfig.enableSeasonPacks = oldConfig.enableSeasonPacks !== false;
             // - subtitle provider timeout (preserve user's setting, fallback to default 12 if not set)
@@ -11171,6 +11181,10 @@ Translate to {target_language}.`;
         const hiExcludeElNoTranslation = document.getElementById('excludeHearingImpairedSubtitlesNoTranslation');
         if (hiExcludeEl) hiExcludeEl.checked = hiExcludeEnabled;
         if (hiExcludeElNoTranslation) hiExcludeElNoTranslation.checked = hiExcludeEnabled;
+        const stripSdhEl = document.getElementById('stripHearingImpairedTags');
+        if (stripSdhEl) stripSdhEl.checked = currentConfig.stripHearingImpairedTags === true;
+        const maxConcurrentEl = document.getElementById('maxConcurrentTranslations');
+        if (maxConcurrentEl) maxConcurrentEl.value = String(currentConfig.maxConcurrentTranslations);
         const mobileModeEl = document.getElementById('mobileMode');
         if (mobileModeEl) mobileModeEl.checked = currentConfig.mobileMode === true;
         const mobileModeTimeoutEl = document.getElementById('mobileModeTimeoutSeconds');
@@ -11394,6 +11408,24 @@ Translate to {target_language}.`;
         }
         if (!hiExcludeToggle && !hiExcludeToggleNoTranslation) {
             currentConfig.excludeHearingImpairedSubtitles = currentConfig.excludeHearingImpairedSubtitles === true;
+        }
+
+        // Track SDH/HI annotation stripping for translations
+        const stripSdhToggle = document.getElementById('stripHearingImpairedTags');
+        if (stripSdhToggle) {
+            stripSdhToggle.onchange = (e) => {
+                currentConfig.stripHearingImpairedTags = e.target.checked === true;
+            };
+        } else {
+            currentConfig.stripHearingImpairedTags = currentConfig.stripHearingImpairedTags === true;
+        }
+
+        // Track maximum concurrent translations per user
+        const maxConcurrentSelect = document.getElementById('maxConcurrentTranslations');
+        if (maxConcurrentSelect) {
+            maxConcurrentSelect.onchange = (e) => {
+                currentConfig.maxConcurrentTranslations = Math.max(1, Math.min(10, parseInt(e.target.value, 10) || 3));
+            };
         }
 
         // Track Season Pack toggles (keep both in sync)
@@ -11629,6 +11661,14 @@ Translate to {target_language}.`;
             excludeHearingImpairedSubtitles: (function () {
                 const el = document.getElementById('excludeHearingImpairedSubtitlesNoTranslation') || document.getElementById('excludeHearingImpairedSubtitles');
                 return el ? el.checked === true : (currentConfig?.excludeHearingImpairedSubtitles === true);
+            })(),
+            stripHearingImpairedTags: (function () {
+                const el = document.getElementById('stripHearingImpairedTags');
+                return el ? el.checked === true : (currentConfig?.stripHearingImpairedTags === true);
+            })(),
+            maxConcurrentTranslations: (function () {
+                const el = document.getElementById('maxConcurrentTranslations');
+                return Math.max(1, Math.min(10, parseInt(el?.value || currentConfig?.maxConcurrentTranslations, 10) || 3));
             })(),
             enableSeasonPacks: (function () {
                 const el = document.getElementById('enableSeasonPacksNoTranslation') || document.getElementById('enableSeasonPacks');

@@ -293,6 +293,10 @@
     "server.errors.customProviderTestFailed": "Could not validate the custom provider configuration.",
     "server.errors.customProviderValidationFailed": "Custom provider validation failed: {reason}",
     "server.validation.customProviderValid": "Custom provider configuration is valid",
-    "server.validation.customProviderValidModel": "Connection succeeded and model {model} is available."
+    "server.validation.customProviderValidModel": "Connection succeeded and model {model} is available.",
+    "config.otherSettings.stripHearingImpairedTags.label": "Strip SDH/HI tags from translations",
+    "config.otherSettings.stripHearingImpairedTags.description": "Ask the AI to remove hearing-impaired annotations (such as [GASPS], [MUSIC] or speaker labels) and translate only spoken dialogue. Use it as a fallback when SDH/HI subtitles slip past the filter above.",
+    "config.otherSettings.maxConcurrentTranslations.label": "Concurrent translations per user",
+    "config.otherSettings.maxConcurrentTranslations.description": "Maximum number of subtitle translations one user can run at once. Higher values let you test more subtitles in parallel but may reach provider rate limits sooner. Default: 3."
   }
 }

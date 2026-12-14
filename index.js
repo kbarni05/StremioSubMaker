@@ -51,6 +51,7 @@ const { startMobileTranslationKeepalive } = require('./src/utils/mobileTranslati
 const { getAllLanguages, getAllTranslationLanguages, getLanguageName, toISO6392, findISO6391ByName, canonicalSyncLanguageCode } = require('./src/utils/languages');
 const { generateCacheKeys } = require('./src/utils/cacheKeys');
 const { resolveGeminiSamplingParametersEnabled } = require('./src/utils/geminiSampling');
+const { buildEffectiveTranslationPrompt } = require('./src/utils/translationPrompt');
 const { getCached: getDownloadCached, saveCached: saveDownloadCached, getCacheStats: getDownloadCacheStats } = require('./src/utils/downloadCache');
 const { checkOpenSubtitlesDownloadIntent } = require('./src/utils/openSubtitlesDownloadGuard');
 const { createSubtitleHandler, handleSubtitleDownload, handleTranslation, createLoadingSubtitle, createSessionTokenErrorSubtitle, createOpenSubtitlesAuthErrorSubtitle, createOpenSubtitlesQuotaExceededSubtitle, createCredentialDecryptionErrorSubtitle, createTranslationErrorSubtitle, readFromPartialCache, hasCachedTranslation, purgeTranslationCache, translationStatus, inFlightTranslations, canUserStartTranslation, getHistoryForUser, migrateHistoryNamespace, resolveHistoryUserHash, saveRequestToHistory, resolveHistoryTitle, enrichHistoryEntriesBackground, maybeConvertToSRT, isSharedTranslationInFlight, getTranslationCacheMetrics } = require('./src/handlers/subtitles');
@@ -4635,7 +4636,7 @@ app.post('/api/translate-file', fileTranslationLimiter, validateRequest(fileTran
             translatedContent = await engine.translateSubtitle(
                 workingContent,
                 targetLangName,
-                config.translationPrompt,
+                buildEffectiveTranslationPrompt(config.translationPrompt, config),
                 null
             );
 
@@ -6214,7 +6215,7 @@ app.post('/api/smdb/translate', userDataWriteLimiter, async (req, res) => {
         const translatedContent = await translationEngine.translateSubtitle(
             sourceContent,
             targetLangName,
-            null, // customPrompt
+            buildEffectiveTranslationPrompt(resolvedConfig.translationPrompt, resolvedConfig),
             null  // onProgress (synchronous, no streaming needed)
         );
 
@@ -7210,7 +7211,7 @@ app.post('/api/auto-subtitles/run', autoSubLimiter, async (req, res) => {
                         const translated = await translationEngine.translateSubtitle(
                             originalSrt,
                             getLanguageName(targetLang) || targetLang,
-                            translationPrompt || config.translationPrompt || '',
+                            buildEffectiveTranslationPrompt(translationPrompt || config.translationPrompt || '', config),
                             null
                         );
                         const translatedVtt = srtPairToWebVTT(originalSrt, translated);
@@ -8107,8 +8108,9 @@ app.post('/api/translate-embedded', embeddedTranslationLimiter, async (req, res)
             return matchKey ? (providers[matchKey]?.model || '') : '';
         };
         const requestedModel = resolveRequestedModel();
+        const effectiveTranslationPrompt = buildEffectiveTranslationPrompt(workingConfig.translationPrompt, workingConfig);
         const promptSignature = workingConfig.translationPrompt
-            ? crypto.createHash('sha1').update(String(workingConfig.translationPrompt)).digest('hex')
+            ? crypto.createHash('sha1').update(String(effectiveTranslationPrompt)).digest('hex')
             : '';
         const effectiveGeminiSamplingEnabled = requestedProviderName === 'gemini'
             ? resolveGeminiSamplingParametersEnabled(
@@ -8337,7 +8339,7 @@ app.post('/api/translate-embedded', embeddedTranslationLimiter, async (req, res)
         const translatedContent = await engine.translateSubtitle(
             sourceContent,
             targetLangName,
-            workingConfig.translationPrompt,
+            effectiveTranslationPrompt,
             null
         );
 

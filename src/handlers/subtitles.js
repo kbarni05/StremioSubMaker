@@ -53,6 +53,7 @@ const { buildTmdbToImdbWikidataQuery } = require('../utils/tmdbWikidata');
 const { scheduleNonOverlappingInterval } = require('../utils/backgroundInterval');
 const { getApiErrorMessage, isOpenSubtitlesQuotaError } = require('../utils/apiErrorHandler');
 const { resolveCacheTtlSeconds, isCacheEntryExpired } = require('../utils/cacheExpiry');
+const { buildEffectiveTranslationPrompt } = require('../utils/translationPrompt');
 
 const fs = require('fs');
 const path = require('path');
@@ -284,6 +285,10 @@ function resolveModelNameFromConfig(config) {
 }
 
 function getMaxConcurrentTranslationsForConfig(config) {
+  const configured = Number.parseInt(config?.maxConcurrentTranslations, 10);
+  if (Number.isFinite(configured) && configured > 0) {
+    return Math.max(1, Math.min(10, configured));
+  }
   const modelName = resolveModelNameFromConfig(config);
   if (String(modelName || '').toLowerCase().includes('gemma')) {
     return GEMMA_MAX_CONCURRENT_TRANSLATIONS_PER_USER;
@@ -5715,7 +5720,7 @@ async function performTranslation(sourceFileId, targetLanguage, config, { cacheK
       translatedContent = await translationEngine.translateSubtitle(
         sourceContent,
         targetLangName,
-        config.translationPrompt,
+        buildEffectiveTranslationPrompt(config.translationPrompt, config),
         async (progress) => {
           updateTranslationJobStatus(translationStatus, [runtimeKey, sharedInFlightKey], {
             status: 'running',
@@ -6877,6 +6882,7 @@ module.exports = {
   // Okay, easier path: Define them as standalone functions first, then export.
 
   canUserStartTranslation,
+  getMaxConcurrentTranslationsForConfig,
   inFlightTranslations,
   initializeCacheDirectory,
   purgeLegacyTranslationCacheEntries,

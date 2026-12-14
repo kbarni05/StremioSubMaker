@@ -1252,6 +1252,10 @@
     "config.providersUi.model.options.flashLite35": "Gemini 3.5 Flash-Lite",
     "config.providersUi.model.options.flash36": "Gemini 3.6 Flash",
     "config.providersUi.model.options.flash37": "Gemini 3.7 Flash",
-    "config.providersUi.model.options.pro31": "Gemini 3.1 Pro (előzetes)"
+    "config.providersUi.model.options.pro31": "Gemini 3.1 Pro (előzetes)",
+    "config.otherSettings.stripHearingImpairedTags.label": "SDH/HI jelölések eltávolítása a fordításokból",
+    "config.otherSettings.stripHearingImpairedTags.description": "Kérd meg az AI-t, hogy távolítsa el a hallássérülteknek szóló jelöléseket (például [GASPS], [MUSIC] vagy beszélőnevek), és csak a párbeszédet fordítsa le. Használd kiegészítő védelemként, ha a fenti szűrőn mégis átcsúszik egy SDH/HI felirat.",
+    "config.otherSettings.maxConcurrentTranslations.label": "Párhuzamos fordítások felhasználónként",
+    "config.otherSettings.maxConcurrentTranslations.description": "Egyszerre futtatható feliratfordítások maximális száma felhasználónként. A magasabb értékkel több feliratot próbálhatsz párhuzamosan, de hamarabb elérheted a szolgáltatók sebességkorlátozását. Alapértelmezés: 3."
   }
 }

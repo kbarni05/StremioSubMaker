@@ -2057,6 +2057,39 @@
                             </label>
                         </div>
 
+                        <div class="form-group">
+                            <label>
+                                <input type="checkbox" id="stripHearingImpairedTags">
+                                <span data-i18n="config.otherSettings.stripHearingImpairedTags.label">Strip SDH/HI
+                                    tags from translations</span>
+                                <span class="label-description"
+                                    data-i18n="config.otherSettings.stripHearingImpairedTags.description">Ask the AI to
+                                    remove hearing-impaired annotations (such as [GASPS], [MUSIC] or speaker labels)
+                                    and translate only spoken dialogue. Use it as a fallback when SDH/HI subtitles
+                                    slip past the filter above.</span>
+                            </label>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="maxConcurrentTranslations"
+                                data-i18n="config.otherSettings.maxConcurrentTranslations.label">Concurrent
+                                translations per user</label>
+                            <select id="maxConcurrentTranslations" class="form-select">
+                                <option value="1">1</option>
+                                <option value="2">2</option>
+                                <option value="3" selected>3</option>
+                                <option value="4">4</option>
+                                <option value="5">5</option>
+                                <option value="6">6</option>
+                                <option value="8">8</option>
+                                <option value="10">10</option>
+                            </select>
+                            <span class="label-description"
+                                data-i18n="config.otherSettings.maxConcurrentTranslations.description">Maximum number
+                                of subtitle translations one user can run at once. Higher values let you test more
+                                subtitles in parallel but may reach provider rate limits sooner. Default: 3.</span>
+                        </div>
+
                         <!-- ASS/SSA passthrough option -->
                         <div class="form-group" id="convertAssToVttGroup">
                             <label>
