@@ -12,8 +12,8 @@ the `kbarni05/StremioSubMaker` fork synchronized with the upstream project.
 
 ### Requirements
 
-- Node.js 22.12 or newer, or Node.js 24 (recommended; see `.nvmrc`)
-- npm 10 or newer
+- Node.js 22.23.4+, 24.22.1+ (recommended; see `.nvmrc`), or 26.12.1+ — matching the patched runtime line in `package.json`
+- npm 11.17 or newer
 - An OpenSubtitles developer API key
 - An AI provider key if translation is enabled
 

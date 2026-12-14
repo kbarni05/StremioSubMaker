@@ -10,8 +10,27 @@ All notable changes to this project will be documented in this file.
   release and episode metadata, reject contradictory season/episode labels,
   and rank the named episode above alternate-order results. Gemini high-demand
   503 responses now explain that the selected model is overloaded.
-- Added the upstream `nodemon` / `minimatch` override so the development
-  dependency audit stays clean.
+- Refreshed the locked dependency tree, including patched `cross-spawn`, `ws`
+  and `minimatch` releases, so both production and full `npm audit` checks pass.
+
+**Bug Fixes:**
+
+- **Fixed MicroDVD subtitle timings (upstream issue #211):** Frame-numbered
+  `.sub` and `.txt` subtitles are now converted directly to WebVTT with
+  `frame / fps * 1000`, so a full-length film stays full-length instead of
+  collapsing into the first few seconds. The optional `{1}{1}23.976`
+  frame-rate header is honoured, with a 25 fps fallback for files without one,
+  and line breaks (`|`) and MicroDVD control codes are cleaned up.
+- **Kept OpenSubtitles V3 translations cached (upstream issue #207):** The
+  provider's download URL now seals to a deterministic ID derived from the
+  provider context and URL, instead of a fresh random IV on every subtitle-list
+  request. Reopening the same film after the search cache expires now finds the
+  finished translation instead of paying for a new one. Existing tokens made
+  with random IVs continue to decode unchanged.
+- **Selected European Portuguese with Google Translate (upstream issue #186):**
+  The `por` / `pt` / `pt-PT` targets now resolve to `pt-PT` instead of the
+  generic Brazilian-leaning `pt`, and named Portuguese variants map explicitly
+  to `pt-PT` or `pt-BR`.
 
 **Included upstream release notes:**
 
